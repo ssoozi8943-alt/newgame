@@ -1,0 +1,260 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>스페이스바 점프 러닝 게임</title>
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      height: 100vh;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      background: #f2f6ff;
+      font-family: Arial, sans-serif;
+    }
+
+    #game {
+      position: relative;
+      width: 800px;
+      height: 300px;
+      background: linear-gradient(#dff1ff, #ffffff);
+      border: 4px solid #333;
+      overflow: hidden;
+    }
+
+    #ground {
+      position: absolute;
+      left: 0;
+      bottom: 0;
+      width: 100%;
+      height: 45px;
+      background: #7ac77a;
+      border-top: 3px solid #333;
+    }
+
+    #player {
+      position: absolute;
+      left: 80px;
+      bottom: 45px;
+      width: 45px;
+      height: 45px;
+      background: #ffcc4d;
+      border: 3px solid #333;
+      border-radius: 12px;
+    }
+
+    #player::before {
+      content: "";
+      position: absolute;
+      top: 11px;
+      right: 8px;
+      width: 7px;
+      height: 7px;
+      background: #333;
+      border-radius: 50%;
+    }
+
+    #obstacle {
+      position: absolute;
+      right: -40px;
+      bottom: 45px;
+      width: 35px;
+      height: 55px;
+      background: #e65353;
+      border: 3px solid #333;
+      border-radius: 6px;
+    }
+
+    #scoreBox {
+      position: absolute;
+      top: 12px;
+      left: 16px;
+      font-size: 20px;
+      font-weight: bold;
+      color: #333;
+    }
+
+    #speedBox {
+      position: absolute;
+      top: 42px;
+      left: 16px;
+      font-size: 15px;
+      color: #333;
+    }
+
+    #message {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      text-align: center;
+      font-size: 28px;
+      font-weight: bold;
+      color: #333;
+      background: rgba(255, 255, 255, 0.72);
+      line-height: 1.5;
+    }
+
+    .hidden {
+      display: none !important;
+    }
+  </style>
+</head>
+<body>
+  <div id="game">
+    <div id="scoreBox">점수: 0</div>
+    <div id="speedBox">속도: 6</div>
+
+    <div id="player"></div>
+    <div id="obstacle"></div>
+    <div id="ground"></div>
+
+    <div id="message">
+      스페이스바를 눌러 시작<br />
+      장애물을 피하세요
+    </div>
+  </div>
+
+  <script>
+    const game = document.getElementById("game");
+    const player = document.getElementById("player");
+    const obstacle = document.getElementById("obstacle");
+    const scoreBox = document.getElementById("scoreBox");
+    const speedBox = document.getElementById("speedBox");
+    const message = document.getElementById("message");
+
+    let playerBottom = 45;
+    let velocityY = 0;
+    let gravity = 0.8;
+    let jumpPower = 15;
+    let isOnGround = true;
+
+    let obstacleX = 820;
+    let obstacleSpeed = 6;
+
+    let score = 0;
+    let gameStarted = false;
+    let gameOver = false;
+    let animationId;
+
+    function jump() {
+      if (isOnGround && !gameOver) {
+        velocityY = jumpPower;
+        isOnGround = false;
+      }
+    }
+
+    function resetGame() {
+      playerBottom = 45;
+      velocityY = 0;
+      isOnGround = true;
+
+      obstacleX = 820;
+      obstacleSpeed = 6;
+      score = 0;
+
+      gameStarted = true;
+      gameOver = false;
+
+      message.classList.add("hidden");
+      scoreBox.textContent = "점수: 0";
+      speedBox.textContent = "속도: 6";
+
+      cancelAnimationFrame(animationId);
+      gameLoop();
+    }
+
+    function updatePlayer() {
+      playerBottom += velocityY;
+      velocityY -= gravity;
+
+      if (playerBottom <= 45) {
+        playerBottom = 45;
+        velocityY = 0;
+        isOnGround = true;
+      }
+
+      player.style.bottom = playerBottom + "px";
+    }
+
+    function updateObstacle() {
+      obstacleX -= obstacleSpeed;
+
+      if (obstacleX < -50) {
+        obstacleX = 820;
+        score += 1;
+
+        obstacleSpeed += 0.35;
+
+        scoreBox.textContent = "점수: " + score;
+        speedBox.textContent = "속도: " + obstacleSpeed.toFixed(1);
+      }
+
+      obstacle.style.left = obstacleX + "px";
+    }
+
+    function checkCollision() {
+      const playerRect = player.getBoundingClientRect();
+      const obstacleRect = obstacle.getBoundingClientRect();
+
+      const isColliding =
+        playerRect.left < obstacleRect.right &&
+        playerRect.right > obstacleRect.left &&
+        playerRect.top < obstacleRect.bottom &&
+        playerRect.bottom > obstacleRect.top;
+
+      if (isColliding) {
+        endGame();
+      }
+    }
+
+    function endGame() {
+      gameOver = true;
+      gameStarted = false;
+
+      message.innerHTML =
+        "게임 오버<br />최종 점수: " + score + "<br />스페이스바를 누르면 다시 시작";
+
+      message.classList.remove("hidden");
+      cancelAnimationFrame(animationId);
+    }
+
+    function gameLoop() {
+      updatePlayer();
+      updateObstacle();
+      checkCollision();
+
+      if (!gameOver) {
+        animationId = requestAnimationFrame(gameLoop);
+      }
+    }
+
+    document.addEventListener("keydown", function (event) {
+      if (event.code === "Space") {
+        event.preventDefault();
+
+        if (!gameStarted) {
+          resetGame();
+        } else {
+          jump();
+        }
+      }
+    });
+
+    game.addEventListener("click", function () {
+      if (!gameStarted) {
+        resetGame();
+      } else {
+        jump();
+      }
+    });
+  </script>
+</body>
+</html>
